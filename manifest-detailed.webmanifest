@@ -1,0 +1,14 @@
+{
+  "name": "PDF Reader",
+  "short_name": "PDF Reader",
+  "description": "Reads a research paper aloud, sentence by sentence, with a live transcript.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101014",
+  "theme_color": "#101014",
+  "icons": [
+    { "src": "icons/detailed-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icons/detailed-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
