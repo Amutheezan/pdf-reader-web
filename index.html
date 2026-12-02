@@ -1,0 +1,1217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PDF Reader">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#101014">
+<title>PDF Reader</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root {
+    --bg: #101014; --panel: #1b1b22; --panel2: #24242d; --line: #34343f; --text: #ececf2; --dim: #8d8d9b;
+    --accent: #0a84ff; --accent2: #5e5ce6; --hl: rgba(10,132,255,.22); --word: #ffd60a; --good: #30d158;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f3f3f7; --panel: #ffffff; --panel2: #ececf2; --line: #d7d7e0; --text: #1c1c22; --dim: #6b6b78; --hl: rgba(10,132,255,.14); --word: #ffcc00;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; }
+  button, select, input { font: inherit; color: inherit; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 700; letter-spacing: .2px; margin-right: 6px; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  button { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; color: #fff; font-weight: 600; min-width: 92px; }
+  button:disabled { opacity: .45; cursor: default; }
+  select { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; max-width: 230px; }
+  label.chk { display: inline-flex; gap: 5px; align-items: center; color: var(--dim); font-size: 13px; cursor: pointer; }
+  .grow { flex: 1; }
+  .rate { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; }
+  input[type=range] { accent-color: var(--accent); }
+  main { flex: 1; display: grid; grid-template-columns: minmax(280px, 42%) 1fr; min-height: 0; }
+  #pageWrap { overflow: auto; padding: 14px; background: var(--bg); border-right: 1px solid var(--line); text-align: center; }
+  #pageWrap canvas { max-width: 100%; border-radius: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.35); background: #fff; }
+  #pageInfo { color: var(--dim); font-size: 13px; margin: 8px 0 0; }
+  #transcript { overflow: auto; padding: 18px 26px 90px; scroll-behavior: smooth; }
+  #transcript .page { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: 1.4px; margin: 26px 0 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+  #transcript .page:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+  .s { cursor: pointer; border-radius: 5px; padding: 1px 2px; transition: background .15s; }
+  .s:hover { background: var(--panel2); }
+  .s.h { display: block; font-weight: 700; font-size: 1.1em; margin: 14px 0 4px; }
+  .s.now { background: var(--hl); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .s.done { color: var(--dim); }
+  mark { background: var(--word); color: #111; border-radius: 3px; padding: 0 1px; }
+  p.para { margin: 0 0 12px; }
+  #drop { margin: auto; text-align: center; color: var(--dim); padding: 40px; }
+  #drop b { color: var(--text); font-size: 18px; display: block; margin-bottom: 6px; }
+  body.dragging #transcript { outline: 2px dashed var(--accent); outline-offset: -10px; }
+  footer { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--panel); border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  #seek { flex: 1; }
+  #status { min-width: 160px; text-align: right; }
+  figure.card { margin: 4px 0 16px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  figure.card .kind { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 6px; }
+  canvas.crop { display: block; max-width: 100%; height: auto; margin: 0 auto 8px; background: #fff; border-radius: 6px; }
+  figcaption { font-size: .95em; }
+  .tsum { color: var(--dim); }
+  .tbl { overflow-x: auto; margin-top: 8px; }
+  table.data { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.data th, table.data td { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.data th { color: var(--dim); font-weight: 600; }
+  table.data tr.s { cursor: pointer; }
+  table.data tr.s:hover td { background: var(--panel2); }
+  table.data tr.s.now td { background: var(--hl); }
+  table.data tr.s.done td { color: var(--dim); }
+  details.inner { margin-top: 6px; color: var(--dim); font-size: 13px; }
+  details.inner summary { cursor: pointer; }
+  /* table of contents */
+  main.toc-open { grid-template-columns: 230px minmax(260px, 36%) 1fr; }
+  #toc { overflow: auto; padding: 10px 8px 40px; background: var(--panel); border-right: 1px solid var(--line); font-size: 13px; min-height: 0; }
+  #toc[hidden] { display: none; }
+  .tochead { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 6px; }
+  #toc label.chk { padding: 0 4px 8px; }
+  #tocList { list-style: none; margin: 0; padding: 0; }
+  #tocList button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 5px 8px; min-height: 32px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tocList button:hover { background: var(--panel2); }
+  #tocList button.l2 { padding-left: 22px; color: var(--dim); }
+  #tocList button.l3 { padding-left: 34px; color: var(--dim); font-size: 12px; }
+  #tocList button.f { padding-left: 22px; color: var(--dim); font-size: 12px; }
+  #tocList button.here { background: var(--hl); color: var(--text); font-weight: 600; }
+  #tocList.nofig .f { display: none; }
+  button.icon { padding: 2px 8px; min-width: 32px; min-height: 32px; }
+  /* citations */
+  button.cite { font: inherit; color: var(--accent); background: none; border: 0; border-radius: 4px; padding: 0 1px; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+  button.cite:hover { background: var(--panel2); }
+  button.cite.chip { font-size: .72em; vertical-align: super; line-height: 1; padding: 1px 4px; margin-left: 2px; text-decoration: none; border: 1px solid var(--line); max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #citePop { position: fixed; z-index: 20; width: min(460px, calc(100vw - 32px)); max-height: 50vh; overflow: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.4); padding: 12px 40px 12px 14px; font-size: 14px; }
+  #citePop .close { position: absolute; top: 6px; right: 6px; }
+  #citePop .ref + .ref { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+  #citePop .key { color: var(--dim); font-size: 12px; margin-bottom: 2px; }
+  #citePop .links { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #citePop a, #citePop .links button { color: var(--accent); }
+  #citePop .links button { background: none; border: 1px solid var(--line); padding: 3px 8px; font-size: 13px; }
+  section.refs { margin-top: 18px; }
+  section.refs .refs-h { font-weight: 700; font-size: 1.1em; margin: 14px 0 6px; }
+  p.ref { margin: 0 0 8px; padding-left: 1.4em; text-indent: -1.4em; font-size: 14px; }
+  p.ref.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: var(--hl); } to { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { p.ref.flash { animation: none; background: var(--hl); } #transcript { scroll-behavior: auto; } }
+  @media (max-width: 1100px) { main.toc-open { grid-template-columns: 230px 1fr; } main.toc-open #pageWrap { display: none; } }
+  @media (max-width: 760px) {
+    main, main.toc-open { grid-template-columns: 1fr; } #pageWrap { display: none; }
+    #toc { position: fixed; z-index: 15; top: 0; bottom: 0; left: 0; width: min(300px, 85vw); box-shadow: 0 0 40px rgba(0,0,0,.5); }
+  }
+  /* iPhone: room for the notch and home bar, finger-sized buttons */
+  header { padding-top: calc(10px + env(safe-area-inset-top)); padding-left: calc(14px + env(safe-area-inset-left)); padding-right: calc(14px + env(safe-area-inset-right)); }
+  footer { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  @media (pointer: coarse) {
+    button, select { min-height: 44px; }
+    button.icon { min-width: 44px; min-height: 44px; }
+    label.chk { min-height: 32px; }
+    input[type=range] { min-height: 32px; }
+  }
+  /* phones: the options sit behind one button, so the transcript gets the screen */
+  .optbtn { display: none; }
+  @media (max-width: 760px) {
+    .optbtn { display: inline-block; }
+    header:not(.open) #voice, header:not(.open) .chk, header:not(.open) #optFig, header:not(.open) #optTab, header:not(.open) #save { display: none; }
+  }
+</style></head>
+<body>
+<header>
+  <span class="brand">PDF Reader</span>
+  <button id="open">Open PDF…</button>
+  <button id="optBtn" class="optbtn" aria-expanded="false" aria-controls="voice" title="Voice, what to skip, figures and tables">⚙ Options</button>
+  <button id="tocBtn" aria-pressed="false" aria-controls="toc" title="Show or hide the table of contents">☰ Contents</button>
+  <input id="file" type="file" accept="application/pdf" hidden>
+  <button id="prev" title="Previous sentence (←)" disabled>⏮</button>
+  <button id="play" class="primary" title="Play / pause (Space)" disabled>▶ Read aloud</button>
+  <button id="next" title="Next sentence (→)" disabled>⏭</button>
+  <span class="rate">Speed <input id="rate" type="range" min="0.6" max="2.6" step="0.1" value="1" style="width:100px"><b id="rateV">1.0×</b></span>
+  <select id="voice" title="Voice"></select>
+  <span class="grow"></span>
+  <label class="chk"><input type="checkbox" id="optRefs" checked> Stop at References</label>
+  <label class="chk"><input type="checkbox" id="optCites" checked> Skip citations</label>
+  <label class="chk"><input type="checkbox" id="optHead" checked> Skip headers/page numbers</label>
+  <select id="optFig" title="What is read aloud for each figure" aria-label="Figures">
+    <option value="caption">Figures: read the caption</option>
+    <option value="text">Figures: caption and text inside</option>
+    <option value="skip">Figures: skip</option>
+  </select>
+  <select id="optTab" title="What is read aloud for each table" aria-label="Tables">
+    <option value="summary">Tables: caption and summary</option>
+    <option value="rows">Tables: read every row</option>
+    <option value="caption">Tables: caption only</option>
+    <option value="skip">Tables: skip</option>
+  </select>
+  <button id="save" disabled title="Save the transcript as a text file">Save transcript</button>
+</header>
+<main>
+  <nav id="toc" aria-label="Table of contents" hidden>
+    <div class="tochead"><b>Contents</b><button id="tocClose" class="icon" aria-label="Close the table of contents" title="Close (Esc)">✕</button></div>
+    <label class="chk"><input type="checkbox" id="tocFig" checked> Show figures and tables</label>
+    <ol id="tocList"></ol>
+  </nav>
+  <div id="pageWrap"><canvas id="canvas" hidden></canvas><div id="pageInfo"></div></div>
+  <div id="transcript"><div id="drop"><b>Drop a PDF here, or click “Open PDF…”</b>The text appears here as a transcript. Press Play and it is read aloud, one sentence at a time, with the current sentence and word highlighted. Click any sentence to start from there.</div></div>
+</main>
+<div id="citePop" role="dialog" aria-label="Reference" tabindex="-1" hidden>
+  <button class="icon close" aria-label="Close" title="Close (Esc)">✕</button>
+  <div class="body"></div>
+</div>
+<footer>
+  <span id="pos">—</span>
+  <input id="seek" type="range" min="0" max="0" value="0" disabled>
+  <span id="status">Ready</span>
+</footer>
+
+<script src="lib/pdf.worker.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var synth = window.speechSynthesis;
+
+  var pdf = null, sentences = [], cur = -1, playing = false, token = 0, voices = [], pageShown = 0, title = 'transcript';
+  var els = [];
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
+
+  // ---------- storage (optional) ----------
+  function load(k, d) { try { var v = localStorage.getItem('pdfreader.' + k); return v === null ? d : v; } catch (e) { return d; } }
+  function save(k, v) { try { localStorage.setItem('pdfreader.' + k, v); } catch (e) {} }
+
+  // ---------- voices ----------
+  function fillVoices() {
+    voices = synth.getVoices().filter(function (v) { return /^en/i.test(v.lang) || true; });
+    var sel = $('voice'), want = load('voice', '');
+    sel.innerHTML = '';
+    voices.sort(function (a, b) {
+      var an = /natural|online/i.test(a.name) ? 0 : 1, bn = /natural|online/i.test(b.name) ? 0 : 1;
+      var ae = /^en/i.test(a.lang) ? 0 : 1, be = /^en/i.test(b.lang) ? 0 : 1;
+      return ae - be || an - bn || a.name.localeCompare(b.name);
+    });
+    voices.forEach(function (v, i) {
+      var o = document.createElement('option'); o.value = v.name; o.textContent = v.name.replace(/^Microsoft /, '') + ' (' + v.lang + ')';
+      if (v.name === want || (!want && i === 0)) o.selected = true; sel.appendChild(o);
+    });
+  }
+  fillVoices();
+  if (synth) synth.onvoiceschanged = fillVoices;
+  function chosenVoice() { var n = $('voice').value; return voices.filter(function (v) { return v.name === n; })[0] || null; }
+
+  // ---------- text extraction ----------
+  function pageLines(content, width) {
+    var rows = [];
+    content.items.forEach(function (it) {
+      if (!it.str && !it.hasEOL) return;
+      // line numbers in the margin of review-format papers
+      if (/^\s*\d{1,4}\s*$/.test(it.str) && (it.transform[4] < width * 0.1 || it.transform[4] > width * 0.9)) return;
+      var y = Math.round(it.transform[5]), x = it.transform[4], row = null;
+      for (var i = rows.length - 1; i >= 0 && i >= rows.length - 6; i--) if (Math.abs(rows[i].y - y) <= 2) { row = rows[i]; break; }
+      if (!row) { row = { y: y, parts: [] }; rows.push(row); }
+      row.parts.push({ x: x, s: it.str, w: it.width });
+    });
+    return rows.map(function (r) {
+      r.parts.sort(function (a, b) { return a.x - b.x; });
+      var s = '', end = null;
+      r.parts.forEach(function (p) { if (end !== null && p.x - end > 1.2 && !/\s$/.test(s) && !/^\s/.test(p.s)) s += ' '; s += p.s; end = p.x + p.w; });
+      return s.replace(/\s+/g, ' ').trim();
+    }).filter(Boolean);
+  }
+
+  // ---------- page layout: columns, captions, tables and figures ----------
+  // Works in PDF space (points, y upwards). A page becomes a list of elements in reading order:
+  // { kind: 'line', text } | { kind: 'figure', caption, region, inner } | { kind: 'table', caption, region, table }.
+  var CAPTION = /^(?:Figure|Fig\.|Table)\s*(?:[A-Z]\.?)?\d+[a-z]?\s*[:.|]/i;
+  var STR = {
+    figure: 'Figure', table: 'Table', noCaption: 'Figure without a caption',
+    insideFigure: 'Text inside the figure', none: 'none',
+    showRef: 'Show the reference', refNotFound: 'This citation was not found in the reference list.', goToRef: 'Go to the reference list',
+    openLink: 'Open link', notRead: '(not read aloud)', noHeadings: 'No headings found',
+    tableSummary: function (r, c, heads) { return 'The table has ' + r + (r === 1 ? ' row' : ' rows') + ' and ' + c + (c === 1 ? ' column' : ' columns') + (heads.length ? ': ' + listWords(heads) : '') + '.'; }
+  };
+  function listWords(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function isNum(s) { s = s.trim().replace(/(\d)\s?[kKMB]\b/g, '$1'); return (/\d/.test(s) && /^[\s\d.,%±+\-–—−~<>≈×*†‡∗()\[\]\/]+$/.test(s)) || /^[-–—−]$/.test(s); }
+  function isData(s) { return isNum(s) || /^[\s✓✗✔✘×✕√○●◐◑−\-–—]+$/.test(s); }   // numbers, ticks and crosses
+
+  function textItems(content, view) {
+    var width = view[2] - view[0], out = [];
+    content.items.forEach(function (it) {
+      if (!it.str || !it.str.trim()) return;
+      var t = it.transform, fs = Math.hypot(t[2], t[3]) || Math.hypot(t[0], t[1]) || 10;
+      if (Math.abs(t[1]) > Math.abs(t[0]) * 0.3 + 0.01) return;          // rotated text: side stamps, rotated axis labels
+      var x = t[4] - view[0];
+      if (/^\s*\d{1,4}\s*$/.test(it.str) && (x < width * 0.1 || x > width * 0.9)) return;   // line numbers of review copies
+      out.push({ s: it.str, x0: t[4], x1: t[4] + Math.max(it.width, 0.25 * fs), top: t[5] + 0.78 * fs, bot: t[5] - 0.22 * fs, fs: fs });
+    });
+    return out;
+  }
+
+  function bodySize(items) {
+    var w = {}, best = 10, bw = 0;
+    items.forEach(function (it) { var k = Math.round(it.fs * 2) / 2; w[k] = (w[k] || 0) + it.s.length; });
+    Object.keys(w).forEach(function (k) { if (w[k] > bw) { bw = w[k]; best = +k; } });
+    return best;
+  }
+
+  // Items on the same baseline form a row; within a row, a gap wider than about one letter-width starts a new cell.
+  function finishRow(r, cellGap) {
+    r.items.sort(function (a, b) { return a.x0 - b.x0; });
+    var big = r.items[0];
+    r.items.forEach(function (it) { if (it.fs > big.fs) big = it; });
+    r.fs = big.fs; r.top = big.top; r.bot = big.bot;
+    r.cells = []; var c = null;
+    r.items.forEach(function (it) {
+      var gap = c ? it.x0 - c.x1 : 0;
+      if (!c || gap > (cellGap || 0.9) * r.fs) { c = { s: '', x0: it.x0, x1: it.x1 }; r.cells.push(c); }
+      else if (gap > Math.max(0.9, 0.1 * r.fs) && !/\s$/.test(c.s) && !/^\s/.test(it.s)) c.s += ' ';
+      c.s += it.s; c.x1 = Math.max(c.x1, it.x1);
+    });
+    r.cells.forEach(function (c) { c.s = c.s.replace(/\s+/g, ' ').trim(); });
+    r.cells = r.cells.filter(function (c) { return c.s; });
+    r.x0 = r.cells.length ? r.cells[0].x0 : big.x0;
+    r.x1 = Math.max.apply(null, r.cells.map(function (c) { return c.x1; }).concat([r.x0]));
+    r.text = r.cells.map(function (c) { return c.s; }).join(' ');
+    return r;
+  }
+  function vOverlap(a, b) { return Math.min(a.top, b.top) - Math.max(a.bot, b.bot) > 0.45 * Math.min(a.top - a.bot, b.top - b.bot); }
+  function makeRows(items, cellGap) {
+    var rows = [];
+    items.slice().sort(function (a, b) { return b.top - a.top || a.x0 - b.x0; }).forEach(function (it) {
+      var row = null;
+      for (var i = rows.length - 1; i >= 0 && i >= rows.length - 3; i--) if (vOverlap(rows[i], it)) { row = rows[i]; break; }
+      if (!row) { row = { items: [], top: it.top, bot: it.bot, fs: it.fs }; rows.push(row); }
+      else if (it.fs > row.fs * 1.05) { row.top = it.top; row.bot = it.bot; row.fs = it.fs; }
+      row.items.push(it);
+    });
+    return rows.map(function (r) { return finishRow(r, cellGap); }).filter(function (r) { return r.cells.length; });
+  }
+
+  // The gap between two text columns: a band near the middle that (almost) no text crosses.
+  function findGutter(items, ext) {
+    var W = ext.x1 - ext.x0; if (W < 250 || items.length < 15) return null;
+    var lo = Math.floor(ext.x0 + 0.33 * W), n = Math.ceil(0.34 * W), cov = new Array(n).fill(0);
+    items.forEach(function (it) { for (var b = Math.max(0, Math.floor(it.x0) - lo), e = Math.min(n, Math.ceil(it.x1) - lo); b < e; b++) cov[b]++; });
+    var limit = Math.max(1, Math.round(0.03 * items.length)), best = null, start = -1;
+    for (var b = 0; b <= n; b++) {
+      if (b < n && cov[b] <= limit) { if (start < 0) start = b; }
+      else if (start >= 0) { if (!best || b - start > best[1] - best[0]) best = [start, b]; start = -1; }
+    }
+    if (!best || best[1] - best[0] < 5) return null;
+    var g = lo + (best[0] + best[1]) / 2;
+    return columnsBalanced(items, g) ? g : null;
+  }
+  function columnsBalanced(items, g) {
+    var l = 0, r = 0, x = 0;
+    items.forEach(function (it) { if (it.x1 <= g + 1) l += it.s.length; else if (it.x0 >= g - 1) r += it.s.length; else x += it.s.length; });
+    return l > 0.15 * (l + r + x) && r > 0.15 * (l + r + x) && x < 0.25 * (l + r + x);
+  }
+
+  // Rows split by the gutter: side L (left column), R (right column) or S (spanning both: title, wide figures and tables).
+  function layoutRows(items, g) {
+    if (g == null) return makeRows(items).map(function (r) { r.side = 'L'; return r; });
+    var parts = { L: [], R: [], S: [] }, rows = [];
+    items.forEach(function (it) { parts[it.x1 <= g + 1 ? 'L' : it.x0 >= g - 1 ? 'R' : 'S'].push(it); });
+    ['L', 'R', 'S'].forEach(function (k) { makeRows(parts[k]).forEach(function (r) { r.side = k; rows.push(r); }); });
+    var spans = rows.filter(function (r) { return r.side === 'S'; });
+    rows.forEach(function (r) {
+      if (r.side === 'S') return;
+      var s = spans.filter(function (x) { return vOverlap(x, r); })[0];
+      if (s) { s.items = s.items.concat(r.items); r.gone = true; }
+    });
+    var Ls = rows.filter(function (r) { return r.side === 'L' && !r.gone; }), Rs = rows.filter(function (r) { return r.side === 'R' && !r.gone; });
+    Ls.forEach(function (l) {   // one line cut in two by the gutter only (a centred title): no column-wide gap between the halves
+      Rs.forEach(function (r) {
+        if (r.gone || !vOverlap(l, r) || r.x0 - l.x1 > 1.2 * Math.max(l.fs, r.fs)) return;
+        l.items = l.items.concat(r.items); l.side = 'S'; r.gone = true;
+      });
+    });
+    return rows.filter(function (r) { return !r.gone; }).map(function (r) { return finishRow(r); }).filter(function (r) { return r.cells.length; });
+  }
+
+  // Drawn graphics of the page (paths and images) as boxes in PDF space, from pdf.js's operator list.
+  async function pageGraphics(page) {
+    var list = await page.getOperatorList({ annotationMode: pdfjsLib.AnnotationMode.DISABLE }), O = pdfjsLib.OPS;
+    var paint = {}, images = {};
+    [O.stroke, O.closeStroke, O.fill, O.eoFill, O.fillStroke, O.eoFillStroke, O.closeFillStroke, O.closeEOFillStroke].forEach(function (k) { paint[k] = 1; });
+    [O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintJpegXObject, O.paintSolidColorImageMask,
+     O.paintInlineImageXObjectGroup, O.paintImageMaskXObjectGroup].forEach(function (k) { if (k !== undefined) images[k] = 1; });
+    var ctm = [1, 0, 0, 1, 0, 0], stack = [], boxes = [], pending = null;
+    function mul(m, n) { return [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]; }
+    function box(x0, y0, x1, y1, img) {
+      var xs = [], ys = [];
+      [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].forEach(function (p) { xs.push(ctm[0] * p[0] + ctm[2] * p[1] + ctm[4]); ys.push(ctm[1] * p[0] + ctm[3] * p[1] + ctm[5]); });
+      return { x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xs), bot: Math.min.apply(null, ys), top: Math.max.apply(null, ys), img: img };
+    }
+    for (var i = 0; i < list.fnArray.length; i++) {
+      var fn = list.fnArray[i], a = list.argsArray[i];
+      if (fn === O.save) stack.push(ctm);
+      else if (fn === O.restore) { if (stack.length) ctm = stack.pop(); }
+      else if (fn === O.transform) ctm = mul(ctm, a);
+      else if (fn === O.paintFormXObjectBegin) { stack.push(ctm); if (a && a[0]) ctm = mul(ctm, a[0]); }
+      else if (fn === O.paintFormXObjectEnd) { if (stack.length) ctm = stack.pop(); }
+      else if (fn === O.beginGroup) { stack.push(ctm); if (a && a[0] && a[0].matrix) ctm = mul(ctm, a[0].matrix); }
+      else if (fn === O.endGroup) { if (stack.length) ctm = stack.pop(); }
+      else if (fn === O.constructPath) {
+        var mm = a && a[2];
+        if (mm && isFinite(mm[0]) && isFinite(mm[2])) {
+          var b = box(mm[0], mm[2], mm[1], mm[3], false);
+          pending = pending ? { x0: Math.min(pending.x0, b.x0), x1: Math.max(pending.x1, b.x1), bot: Math.min(pending.bot, b.bot), top: Math.max(pending.top, b.top), img: false } : b;
+        }
+      }
+      else if (paint[fn]) { if (pending) boxes.push(pending); pending = null; }
+      else if (fn === O.endPath) pending = null;   // a clipping path draws nothing
+      else if (images[fn]) boxes.push(box(0, 0, 1, 1, true));
+    }
+    return boxes;
+  }
+
+  // Groups the drawn boxes that touch (within ~8 pt) into clusters; long thin horizontal lines are kept apart as rules.
+  function graphicClusters(boxes, view, rules) {
+    var CELL = 4, W = Math.ceil((view[2] - view[0]) / CELL) + 2, H = Math.ceil((view[3] - view[1]) / CELL) + 2;
+    var pageArea = (view[2] - view[0]) * (view[3] - view[1]), keep = [];
+    boxes.forEach(function (b) {
+      var w = b.x1 - b.x0, h = b.top - b.bot;
+      if (w * h > 0.85 * pageArea || w > 0.98 * (view[2] - view[0])) return;
+      if (!b.img && h < 2.5 && w > 25) { rules.push(b); return; }
+      keep.push(b);
+    });
+    var parent = keep.map(function (_, i) { return i; }), grid = new Int32Array(W * H).fill(-1);
+    function find(i) { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; }
+    keep.forEach(function (b, i) {
+      var cx0 = Math.max(0, Math.floor((b.x0 - view[0]) / CELL) - 1), cx1 = Math.min(W - 1, Math.floor((b.x1 - view[0]) / CELL) + 1);
+      var cy0 = Math.max(0, Math.floor((b.bot - view[1]) / CELL) - 1), cy1 = Math.min(H - 1, Math.floor((b.top - view[1]) / CELL) + 1);
+      for (var y = cy0; y <= cy1; y++) for (var x = cx0; x <= cx1; x++) {
+        var k = y * W + x;
+        if (grid[k] < 0) grid[k] = i; else { var a = find(grid[k]), c = find(i); if (a !== c) parent[a] = c; }
+      }
+    });
+    var by = {};
+    keep.forEach(function (b, i) {
+      var r = find(i), c = by[r] || (by[r] = { x0: b.x0, x1: b.x1, bot: b.bot, top: b.top, img: 0, paths: 0 });
+      c.x0 = Math.min(c.x0, b.x0); c.x1 = Math.max(c.x1, b.x1); c.bot = Math.min(c.bot, b.bot); c.top = Math.max(c.top, b.top);
+      if (b.img) c.img++; else c.paths++;
+    });
+    return Object.keys(by).map(function (k) { return by[k]; });
+  }
+
+  function union(a, b) { return { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), bot: Math.min(a.bot, b.bot), top: Math.max(a.top, b.top) }; }
+  function boxOf(list) { return list.reduce(function (u, r) { return u ? union(u, r) : { x0: r.x0, x1: r.x1, bot: r.bot, top: r.top }; }, null); }
+  function area(r) { return Math.max(0, r.x1 - r.x0) * Math.max(0, r.top - r.bot); }
+  function overlapArea(a, b) { return Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.top, b.top) - Math.max(a.bot, b.bot)); }
+  function inside(it, r, pad) { var cx = (it.x0 + it.x1) / 2, cy = (it.top + it.bot) / 2; return cx >= r.x0 - pad && cx <= r.x1 + pad && cy >= r.bot - pad && cy <= r.top + pad; }
+  function joinLines(lines) { return lines.reduce(function (s, l) { return !s ? l : /[a-z]-$/.test(s) && /^[a-z]/.test(l) ? s.slice(0, -1) + l : s + ' ' + l; }, ''); }
+
+  // Captions ("Figure 3: ...", "Table 2. ...") with the lines that continue them.
+  function findCaptions(rows) {
+    var caps = [];
+    rows.slice().sort(function (a, b) { return b.top - a.top; }).forEach(function (r) {
+      if (r.cap || !CAPTION.test(r.text)) return;
+      // "...as shown in / Table 1. Notably, ..." is a sentence that wrapped, not a caption
+      var above = rows.filter(function (q) { return q !== r && q.side === r.side && q.bot > r.top - 0.3 * r.fs && q.bot - r.top < 0.6 * r.fs && q.top > r.top && q.x1 > r.x0 && q.x0 < r.x1; });
+      if (above.some(function (q) { return !/[.:!?)\]]\s*$/.test(q.text); })) return;
+      var cap = { kind: /^t/i.test(r.text) ? 'table' : 'figure', rows: [r] }, cur = r, box = { x0: r.x0, x1: r.x1 };
+      r.cap = true;
+      for (;;) {
+        var next = null;
+        rows.forEach(function (q) {
+          if (q.cap || (cur.side !== 'S' && q.side !== cur.side)) return;
+          if (q.top >= cur.top - 0.3 * cur.fs || cur.bot - q.top > 0.6 * cur.fs) return;
+          if (q.x1 < box.x0 - 5 || q.x0 > box.x1 + 5) return;
+          if (!next || q.top > next.top) next = q;
+        });
+        if (!next || CAPTION.test(next.text)) break;
+        next.cap = true; cap.rows.push(next); cur = next;
+      }
+      var b = boxOf(cap.rows); cap.x0 = b.x0; cap.x1 = b.x1; cap.top = b.top; cap.bot = b.bot;
+      cap.text = joinLines(cap.rows.map(function (q) { return q.text; }));
+      caps.push(cap);
+    });
+    return caps;
+  }
+
+  function analyzePage(info, g) {
+    var items = info.items, view = info.view, rules = [];
+    var comps = info.boxes ? graphicClusters(info.boxes, view, rules) : [];
+    if (!items.length) return [];
+    var ext = { x0: Math.min.apply(null, items.map(function (i) { return i.x0; })), x1: Math.max.apply(null, items.map(function (i) { return i.x1; })) };
+    var fs = bodySize(items), used = new Set(), blocks = [];
+    function sideOf(r) { return g == null ? 'L' : r.x0 < g - 6 && r.x1 > g + 6 ? 'S' : (r.x0 + r.x1) / 2 < g ? 'L' : 'R'; }
+    function spanOf(side) { return g == null || side === 'S' ? [ext.x0, ext.x1] : side === 'L' ? [ext.x0, g] : [g, ext.x1]; }
+    function colWidth(side) { var s = spanOf(side); return s[1] - s[0]; }
+    function proseLike(q) { return q.cells.length === 1 && q.text.split(/\s+/).length >= 7 && q.x1 - q.x0 >= 0.75 * colWidth(q.side); }
+
+    var rows = layoutRows(items, g), caps = findCaptions(rows);
+    caps.forEach(function (c) { c.side = sideOf(c); c.rows.forEach(function (r) { r.items.forEach(function (it) { used.add(it); }); }); });
+
+    // ---- tables: the rows next to a "Table N" caption, above or below it, up to a wide gap, a heading or running text
+    caps.filter(function (c) { return c.kind === 'table'; }).forEach(function (cap) {
+      var span = spanOf(cap.side);
+      rules.forEach(function (h) {   // a rule next to the caption that is wider than the column: a full-width table
+        var d = h.bot > cap.top ? h.bot - cap.top : cap.bot > h.top ? cap.bot - h.top : 0;
+        var centred = Math.abs((h.x0 + h.x1) / 2 - (cap.x0 + cap.x1) / 2) < 0.15 * (h.x1 - h.x0);   // a caption centred under that table
+        if (d <= 3 * fs && centred && h.x1 > cap.x0 && h.x0 < cap.x1) span = [Math.min(span[0], h.x0), Math.max(span[1], h.x1)];
+      });
+      // other captions and rows already taken by a table stop the walk (two tables in a row)
+      var cand = rows.filter(function (q) { return q.x0 >= span[0] - 4 && q.x1 <= span[1] + 4 && cap.rows.indexOf(q) < 0; });
+      // in a full-width table, running text is both columns full of prose at that height; one side alone is a text cell
+      var wide = g != null && span[0] < g - 20 && span[1] > g + 20;
+      function textRow(q) {
+        if (!proseLike(q)) return false;
+        if (!wide || q.side === 'S') return true;
+        return rows.some(function (o) { return o !== q && o.side !== 'S' && o.side !== q.side && vOverlap(o, q) && proseLike(o); });
+      }
+      function walk(dir) {
+        var list = cand.filter(function (q) { return dir > 0 ? q.bot >= cap.top - 0.2 * fs : q.top <= cap.bot + 0.2 * fs; })
+                       .sort(function (a, b) { return dir > 0 ? a.bot - b.bot : b.top - a.top; });
+        var edge = dir > 0 ? cap.top : cap.bot, got = [], prose = 0;
+        for (var i = 0; i < list.length; i++) {
+          var q = list[i], gap = dir > 0 ? q.bot - edge : edge - q.top, lo = dir > 0 ? edge : q.top, hi = dir > 0 ? q.bot : edge;
+          var rule = rules.some(function (h) { return h.top >= lo - 2 && h.bot <= hi + 2 && h.x1 > span[0] && h.x0 < span[1]; });
+          if (gap > (rule ? 5 : 1.8) * fs) break;
+          if (q.cap || q.table || CAPTION.test(q.text)) break;
+          if (q.cells.length === 1 && q.text.length < 60 && /^(\d+(\.\d+)*\.?|[A-Z]\.)\s+[A-Z][a-z]/.test(q.text)) break;   // a section heading
+          if (textRow(q)) { if (++prose >= 2) break; } else prose = 0;
+          got.push(q);
+          edge = dir > 0 ? Math.max(edge, q.top) : Math.min(edge, q.bot);
+        }
+        while (got.length && textRow(got[got.length - 1])) got.pop();
+        // with ruled tables, nothing beyond the outermost rule belongs to the table
+        var inner = rules.filter(function (h) { return h.x1 > span[0] && h.x0 < span[1] && (dir > 0 ? h.bot >= cap.top - 2 && h.bot <= edge + 1.2 * fs : h.top <= cap.bot + 2 && h.top >= edge - 1.2 * fs); });
+        if (inner.length >= 2) {
+          var far = dir > 0 ? Math.max.apply(null, inner.map(function (h) { return h.top; })) : Math.min.apply(null, inner.map(function (h) { return h.bot; }));
+          got = got.filter(function (q) { return dir > 0 ? q.bot <= far + 0.3 * fs : q.top >= far - 0.3 * fs; });
+        }
+        got.rules = inner.length;
+        got.gap = got.length ? (dir > 0 ? got[0].bot - cap.top : cap.bot - got[0].top) : Infinity;
+        return got;
+      }
+      // how table-like the rows are; a ruled block of two or more rows counts even when it is all text
+      function score(list) {
+        var s = list.reduce(function (s, q) { return s + (q.cells.length >= 2 ? 1 : 0) + (q.cells.some(function (c) { return isData(c.s); }) ? 1 : 0); }, 0);
+        return s > 0 ? s : list.rules >= 2 && list.length >= 2 ? 0.5 : 0;
+      }
+      var up = walk(1), down = walk(-1), su = score(up), sd = score(down);
+      var got = su > sd ? up : sd > su ? down : up.gap <= down.gap ? up : down;   // a tie: the side that starts closer to the caption
+      var block = { kind: 'table', caption: cap.text, region: boxOf([cap]) };
+      if (got.length && Math.max(su, sd) > 0) {
+        got.forEach(function (q) { q.table = true; });
+        var reg = boxOf(got);
+        var mine = items.filter(function (it) { return !used.has(it) && inside(it, reg, 1.5); });
+        mine.forEach(function (it) { used.add(it); });
+        block.table = buildTable(mine);
+        block.crop = reg;
+        block.region = union(reg, cap);
+      }
+      blocks.push(block);
+    });
+
+    // ---- figures: drawn graphics (images, plots, diagrams) with the "Figure N" caption next to them
+    comps.forEach(function (c) {
+      c.ok = c.x1 - c.x0 >= 30 && c.top - c.bot >= 20 && !blocks.some(function (b) { return overlapArea(c, b.region) > 0.3 * area(c); });
+    });
+    var figs = [];
+    caps.filter(function (c) { return c.kind === 'figure'; }).forEach(function (cap) {
+      var best = null, bd = Infinity;
+      comps.forEach(function (c) {
+        if (!c.ok || c.taken) return;
+        var ov = Math.min(c.x1, cap.x1) - Math.max(c.x0, cap.x0);
+        if (ov < 0.3 * Math.min(c.x1 - c.x0, cap.x1 - cap.x0)) return;
+        var d = c.bot >= cap.top - 4 ? c.bot - cap.top : c.top <= cap.bot + 4 ? cap.bot - c.top + 2 : Infinity;   // above the caption is the usual place
+        if (d < bd && d <= 4 * fs + 30) { bd = d; best = c; }
+      });
+      if (!best) { figs.push({ cap: cap, region: null }); return; }
+      var above = best.bot >= cap.top - 4, span = spanOf(cap.side);
+      var reg = { x0: best.x0, x1: best.x1, top: above ? best.top : cap.bot, bot: above ? cap.top : best.bot };
+      best.taken = true;
+      comps.forEach(function (c) {   // sub-figures beside or inside it
+        if (!c.ok || c.taken) return;
+        if (c.top > reg.bot && c.bot < reg.top && c.x0 >= Math.min(span[0], reg.x0) - 10 && c.x1 <= Math.max(span[1], reg.x1) + 10) {
+          c.taken = true; reg = union(reg, { x0: c.x0, x1: c.x1, top: above ? Math.max(reg.top, c.top) : reg.top, bot: above ? reg.bot : Math.min(reg.bot, c.bot) });
+        }
+      });
+      figs.push({ cap: cap, region: reg });
+    });
+    comps.forEach(function (c) {   // a picture without a caption; a framed box full of text (a prompt, a listing) is read as text
+      if (!c.ok || c.taken || !(c.img > 0 || c.paths >= 20) || area(c) < 3000) return;
+      var chars = 0;
+      items.forEach(function (it) { if (!used.has(it) && inside(it, c, 1)) chars += it.s.length; });
+      if (c.img === 0 && chars > 350) return;
+      c.taken = true; figs.push({ cap: null, region: c });
+    });
+    figs.forEach(function (f) {
+      var block = { kind: 'figure', caption: f.cap ? f.cap.text : '', inner: [] };
+      if (f.region) {
+        var r = f.region;
+        // text inside the drawing, and small labels just outside it (tick labels, legends)
+        var mine = items.filter(function (it) {
+          if (used.has(it)) return false;
+          if (inside(it, r, 1)) return true;
+          return it.fs < 0.95 * fs && it.s.trim().length <= 15 && (it.x0 + it.x1) / 2 >= r.x0 - 22 && (it.x0 + it.x1) / 2 <= r.x1 + 22 && (it.top + it.bot) / 2 >= r.bot - 10 && (it.top + it.bot) / 2 <= r.top + 10;
+        });
+        mine.forEach(function (it) { used.add(it); });
+        var inner = mine.length ? boxOf(mine) : null;
+        block.crop = inner ? union(r, inner) : r;   // the caption is not part of the picture: it is read as text
+        if (f.cap) {
+          var c = block.crop, capAbove = f.cap.bot >= r.top - 4;
+          block.crop = { x0: c.x0, x1: c.x1, top: capAbove ? Math.min(c.top, f.cap.bot - 6) : c.top, bot: capAbove ? c.bot : Math.max(c.bot, f.cap.top + 6) };
+        }
+        block.inner = makeRows(mine).map(function (q) { return q.text; });
+        block.region = f.cap ? union(block.crop, f.cap) : block.crop;
+      } else block.region = boxOf([f.cap]);
+      blocks.push(block);
+    });
+
+    // ---- running text, then everything in reading order: left column, right column, with spanning parts between
+    var els = layoutRows(items.filter(function (it) { return !used.has(it); }), g)
+      .map(function (r) { return { kind: 'line', text: r.text, side: r.side, top: r.top, bot: r.bot, x0: r.x0 }; });
+    blocks.forEach(function (b) { b.side = sideOf(b.region); b.top = b.region.top; b.bot = b.region.bot; els.push(b); });
+    return readingOrder(els);
+  }
+
+  function readingOrder(els) {
+    var out = [], hi = Infinity, mid = function (e) { return (e.top + e.bot) / 2; };
+    function band(lo, hi) {
+      ['L', 'R'].forEach(function (side) {
+        els.filter(function (e) { return e.side === side && !e.done && mid(e) > lo && mid(e) <= hi; })
+           .sort(function (a, b) { return b.top - a.top; }).forEach(function (e) { e.done = true; out.push(e); });
+      });
+    }
+    els.filter(function (e) { return e.side === 'S'; }).sort(function (a, b) { return b.top - a.top; }).forEach(function (s) {
+      band(mid(s), hi); s.done = true; out.push(s); hi = mid(s);
+    });
+    band(-Infinity, hi);
+    return out;
+  }
+
+  // Cells of a table: columns are the x ranges that the cells of the fullest rows cover; leading text-only rows are the header.
+  function buildTable(items) {
+    var rows = makeRows(items, 0.5);   // table columns can sit closer than the word gaps of justified text
+    if (!rows.length) return null;
+    // the most common number of cells per row (rows of wrapped prose can split into many "cells")
+    var cnt = {}, mode = 1;
+    rows.forEach(function (r) { if (r.cells.length >= 2) cnt[r.cells.length] = (cnt[r.cells.length] || 0) + 1; });
+    Object.keys(cnt).forEach(function (k) { if (!cnt[mode] || cnt[k] > cnt[mode] || (cnt[k] === cnt[mode] && +k > mode)) mode = +k; });
+    var body = rows.filter(function (r) { return r.cells.length === mode; });
+    if (!body.length) body = rows;
+    var iv = [];
+    body.forEach(function (r) { r.cells.forEach(function (c) { iv.push([c.x0, c.x1]); }); });
+    iv.sort(function (a, b) { return a[0] - b[0]; });
+    var cols = [];
+    iv.forEach(function (v) { var last = cols[cols.length - 1]; if (last && v[0] <= last[1] + 2) last[1] = Math.max(last[1], v[1]); else cols.push([v[0], v[1]]); });
+    var grid = rows.map(function (r) {
+      var row = cols.map(function () { return ''; });
+      r.cells.forEach(function (c) {
+        var cx = (c.x0 + c.x1) / 2, k = 0, bd = Infinity;
+        cols.forEach(function (col, j) { var d = cx < col[0] ? col[0] - cx : cx > col[1] ? cx - col[1] : 0; if (d < bd) { bd = d; k = j; } });
+        row[k] = row[k] ? row[k] + ' ' + c.s : c.s;
+      });
+      return row;
+    });
+    // a cell that wraps onto a second line: no label of its own, only text under cells of the line above that runs on
+    for (var i = grid.length - 1; i > 0; i--) {
+      var r = grid[i], p = grid[i - 1], close = rows[i - 1].bot - rows[i].top < 0.45 * rows[i].fs;
+      var cont = close && !r[0] && r.some(Boolean) && r.every(function (v, k) { return !v || (p[k] && (/[-,(\/a-z]$/.test(p[k]) || /^[a-z(]/.test(v))); });
+      if (cont) { grid[i - 1] = p.map(function (v, k) { return r[k] ? joinLines([v, r[k]]) : v; }); grid.splice(i, 1); rows.splice(i, 1); }
+    }
+    var keepCol = cols.map(function (_, j) { return grid.some(function (r) { return r[j]; }); });
+    grid = grid.map(function (r) { return r.filter(function (_, j) { return keepCol[j]; }); });
+    function dataRow(r) { var v = r.slice(1).filter(Boolean); return v.length > 0 && v.filter(isData).length >= Math.max(1, v.length / 2); }
+    // header: the leading rows (at most 3) that hold no numbers or ticks at all; a table of text has a one-row header
+    var h = 0, first = -1;
+    for (var i = 0; i < grid.length; i++) if (dataRow(grid[i])) { first = i; break; }
+    if (first < 0 || first > 3) h = grid.length > 1 ? 1 : 0;
+    else while (h < first && !grid[h].slice(1).some(function (v) { return v && isData(v); })) h++;
+    var head = (grid[0] || []).map(function (_, j) { return grid.slice(0, h).map(function (r) { return r[j]; }).filter(Boolean).join(' '); });
+    return { head: head, rows: grid.slice(h), cols: head.length };
+  }
+
+  var ABBR = /\b(e\.g|i\.e|et al|Fig|Figs|Eq|Eqs|Tab|Sec|Ref|vs|cf|etc|approx|Dr|Prof|No|Vol|pp|resp|Inc|Ltd)\./g;
+  function splitSentences(text) {
+    var t = text.replace(ABBR, function (m) { return m.replace(/\./g, '\u0001'); })
+                .replace(/\b([A-Z])\.(?=\s?[A-Z])/g, '$1\u0001');   // initials
+    return t.split(/(?<=[.!?])["”')\]]*\s+(?=["“(\[]?[A-Z0-9])/).map(function (s) { return s.replace(/\u0001/g, '.').trim(); }).filter(Boolean);
+  }
+
+  function cleanText(s) {
+    if ($('optCites').checked) {
+      s = s.replace(/\s*\[\s*\d+(?:\s*[,–—\-]\s*\d+)*\s*\]/g, '');
+      s = s.replace(/\s*\((?:[A-Z][\w'À-ɏ\-]+(?: et al\.?)?(?:,? (?:and|&) [A-Z][\w'À-ɏ\-]+)?,? (?:19|20)\d\d[a-z]?(?:[;,] ?)?)+\)/g, '');
+    }
+    return s.replace(/\s+([,.;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  }
+
+  var HEAD = /^(?:(?:\d+(?:\.\d+)*|[A-Z]|[IVX]+)\.?\s+)?[A-Z][^.!?]{2,80}$/;
+  function isHeading(line, prevEnded) {
+    if (/^(abstract|summary)$/i.test(line)) return true;
+    if (!prevEnded || line.length > 80 || /[,;:]$/.test(line)) return false;
+    if (/^(?:\d+(?:\.\d+)*\.?|[IVX]+\.)\s+[A-Z]/.test(line)) return true;
+    return /^(abstract|introduction|conclusions?|discussion|related work|background|methods?|results|acknowledg\w+|appendix.*|references|bibliography)$/i.test(line);
+  }
+
+  // Layout of every page, kept for the open document so that changing an option does not parse the PDF again.
+  var layoutCache = null;
+  async function layout(doc) {
+    if (layoutCache && layoutCache.doc === doc) return layoutCache.pages;
+    var infos = [], gutters = [];
+    for (var p = 1; p <= doc.numPages; p++) {
+      setStatus('Reading page ' + p + ' of ' + doc.numPages + '…');
+      var page = await doc.getPage(p), view = page.view, content = await page.getTextContent(), boxes = null;
+      try { boxes = await pageGraphics(page); } catch (e) { console.warn('graphics of page ' + p, e); }
+      var items = textItems(content, view);
+      var ext = items.length ? { x0: Math.min.apply(null, items.map(function (i) { return i.x0; })), x1: Math.max.apply(null, items.map(function (i) { return i.x1; })) } : null;
+      var g = ext ? findGutter(items, ext) : null;
+      if (g != null) gutters.push(Math.round(g));
+      infos.push({ content: content, view: view, items: items, boxes: boxes, g: g });
+    }
+    // the column gap most pages share; a page whose own gap is hidden (a wide table crossing it) still uses it
+    var count = {}, docG = null;
+    gutters.forEach(function (g) { var k = Math.round(g / 4); count[k] = (count[k] || 0) + 1; });
+    Object.keys(count).forEach(function (k) { if (docG === null || count[k] > count[docG]) docG = k; });
+    docG = docG === null || count[docG] < Math.max(2, gutters.length * 0.4) ? null : docG * 4;
+    var pages = infos.map(function (info, i) {
+      var g = info.g != null ? info.g : docG != null && columnsBalanced(info.items, docG) ? docG : null;
+      try { return analyzePage(info, g); }
+      catch (e) {   // anything unexpected: fall back to plain lines for this page
+        console.warn('layout of page ' + (i + 1), e);
+        return pageLines(info.content, info.view[2] - info.view[0]).map(function (t) { return { kind: 'line', text: t }; });
+      }
+    });
+    layoutCache = { doc: doc, pages: pages };
+    return pages;
+  }
+
+  async function extract(doc) {
+    var all = await layout(doc);
+    var lineTexts = function (els) { return els.filter(function (e) { return e.kind === 'line'; }).map(function (e) { return e.text; }); };
+    // running headers / footers: first and last lines that repeat on several pages (digits ignored)
+    var drop = {};
+    if ($('optHead').checked && doc.numPages >= 3) {
+      var count = {};
+      all.forEach(function (els) {
+        var lines = lineTexts(els);
+        [lines[0], lines[1], lines[lines.length - 1], lines[lines.length - 2]].forEach(function (l) {
+          if (!l) return; var k = l.replace(/\d+/g, '#').toLowerCase(); count[k] = (count[k] || 0) + 1;
+        });
+      });
+      Object.keys(count).forEach(function (k) { if (count[k] >= Math.max(3, doc.numPages * 0.4)) drop[k] = true; });
+    }
+    var out = [], inRefs = false, refLines = [], refsBlock = null;
+    for (var i = 0; i < all.length; i++) {
+      var lines = all[i].filter(function (e) {
+        if (e.kind !== 'line') return true;
+        if ($('optHead').checked) {
+          if (/^\d{1,4}$/.test(e.text)) return false;
+          if (drop[e.text.replace(/\d+/g, '#').toLowerCase()]) return false;
+        }
+        return true;
+      });
+      // a figure or table that interrupts a paragraph is placed after that paragraph
+      var paras = [], buf = '', prevEnded = true, pending = [];
+      var flush = function () { if (buf.trim()) paras.push({ h: false, t: buf.trim() }); buf = ''; while (pending.length) paras.push(pending.shift()); };
+      for (var j = 0; j < lines.length; j++) {
+        var el = lines[j];
+        if (el.kind !== 'line') {
+          if (inRefs) continue;
+          var blk = { h: false, kind: el.kind, block: el, t: el.caption || '' };
+          if (!buf || prevEnded) { flush(); paras.push(blk); } else pending.push(blk);
+          continue;
+        }
+        var line = el.text;
+        if (inRefs) {
+          if (line.length < 70 && !/[.,;]$/.test(line) && /^(appendix|supplementary|[A-Z]\s+[A-Z][a-z]+)/.test(line) && !/(19|20)\d\d/.test(line)) inRefs = false;   // an appendix heading
+          else { refLines.push({ text: line, x0: el.x0, side: el.side || 'L', page: i + 1 }); continue; }
+        }
+        // the reference list is always collected (citations open it); "Stop at References" decides only whether it is read
+        if (/^(references|bibliography)$/i.test(line) && i > 0 && !refsBlock) {
+          flush(); inRefs = true;
+          refsBlock = { entries: [] }; paras.push({ h: false, kind: 'refs', block: refsBlock, t: line });
+          continue;
+        }
+        if (isHeading(line, prevEnded || buf === '')) { flush(); paras.push({ h: true, t: line.replace(/\s*$/, '') }); prevEnded = true; continue; }
+        if (buf && /[a-z]-$/.test(buf) && /^[a-z]/.test(line)) buf = buf.slice(0, -1) + line;   // hyphenated at line end
+        else buf += (buf ? ' ' : '') + line;
+        prevEnded = /[.!?]["”')\]]*$/.test(line);
+      }
+      flush();
+      paras.forEach(function (pa, n) { out.push({ page: i + 1, h: pa.h, t: pa.t, kind: pa.kind || 'text', block: pa.block, firstOnPage: n === 0 }); });
+    }
+    if (refsBlock) refsBlock.entries = parseRefs(refLines);
+    out.refs = refsBlock ? refsBlock.entries : [];
+    return out;
+  }
+
+  // Reference entries from the lines of the reference list. An entry starts at a line that is not indented
+  // (hanging indent), or with "[12]"; without indents, a new entry starts after a full stop with "Surname,".
+  function parseRefs(lines) {
+    var minX = {}, indented = {}, entries = [], cur = null;
+    lines.forEach(function (l) { var k = l.page + l.side; if (l.x0 != null) minX[k] = Math.min(k in minX ? minX[k] : Infinity, l.x0); });
+    lines.forEach(function (l) { var k = l.page + l.side; if (l.x0 != null && l.x0 > minX[k] + 4 && l.x0 < minX[k] + 30) indented[k] = true; });
+    lines.forEach(function (l) {
+      var k = l.page + l.side, t = l.text;
+      var start = !cur || /^\[\d+\]/.test(t) ||
+        (indented[k] ? l.x0 <= minX[k] + 2 : /[.]$/.test(cur.text) && /^(?:[A-Z][\w'’À-ɏ\-]+,|[A-Z][\w'’À-ɏ\-]+ [A-Z][\w'’À-ɏ\-]+[,.]? )/.test(t));
+      if (start) { cur = { text: t, page: l.page }; entries.push(cur); }
+      else cur.text = joinLines([cur.text, t]);
+    });
+    entries.forEach(function (e, n) {
+      var m = /^\[(\d+)\]\s*/.exec(e.text);
+      e.num = m ? +m[1] : null;
+      e.id = 'ref-' + n;
+      e.norm = normName(e.text);
+    });
+    return entries;
+  }
+
+  // ---------- citations ----------
+  // A citation in the text becomes a button that shows its entry from the reference list. While reading, it is
+  // skipped ("Skip citations") or read; a narrative citation such as "Xie et al. (2024)" is part of the sentence and always read.
+  var cites = [], docRefs = [], lastCiteBtn = null;
+  var NAME = "[A-Z][\\w'’À-ɏ\\-]+", YEAR = '(?:19|20)\\d\\d[a-z]?';
+  var PAREN_ITEM = new RegExp('^(?:(?:e\\.g\\.|i\\.e\\.|see|cf\\.)[,:]?\\s+)?' + NAME + '[^;]*?' + YEAR + '(?:\\s*,\\s*' + YEAR + ')*$', 'i');
+  var NARRATIVE = new RegExp('\\b(' + NAME + ')((?:\\s+et\\s+al\\.)|(?:\\s+(?:and|&)\\s+' + NAME + '))?\\s+\\((' + YEAR + ')\\)', 'g');
+  var NOT_NAMES = /^(Table|Figure|Fig|Section|Sec|Appendix|Eq|Equation|Algorithm|Chapter|In|The|See|Step|Version|Model|Task|Since|Until|From)$/;
+  var DATE_WORD = /^(?:accessed\s+|retrieved\s+|updated\s+|version\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b/i;   // "(July 2026)" is a date
+  function normName(s) { return s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function addCite(text, items, narrative) { cites.push({ text: text, items: items, narrative: narrative }); return '\u0002' + (cites.length - 1) + '\u0003'; }
+  function itemsOf(inner) {   // "e.g., Xie et al., 2024a; Shao, 2024, 2025" -> [{ name, year }, ...]
+    var out = [];
+    inner.split(/\s*;\s*/).forEach(function (part) {
+      var name = (part.replace(/^(?:e\.g\.|i\.e\.|see|cf\.)[,:]?\s+/i, '').match(new RegExp(NAME)) || [''])[0];
+      (part.match(new RegExp(YEAR, 'g')) || []).forEach(function (y) { out.push({ name: name, year: y }); });
+    });
+    return out;
+  }
+  // Replaces each citation by a marker \u0002n\u0003 (n: its number in cites), so that sentence splitting leaves it whole.
+  function protectCites(s) {
+    s = s.replace(/\(([^()]{3,400})\)/g, function (m, inner) {
+      var ok = inner.split(/\s*;\s*/).every(function (p) { return PAREN_ITEM.test(p.trim()) && !DATE_WORD.test(p.trim()); });
+      return ok ? addCite(m, itemsOf(inner), false) : m;
+    });
+    if (docRefs.some(function (e) { return e.num != null; })) {   // numbered references: [3], [1, 4-6]
+      s = s.replace(/\[(\d+(?:\s*[,–—\-]\s*\d+)*)\]/g, function (m, inner) {
+        var nums = [];
+        inner.split(/\s*,\s*/).forEach(function (p) {
+          var r = p.split(/\s*[–—\-]\s*/).map(Number);
+          if (r.length === 2 && r[1] >= r[0] && r[1] - r[0] < 30) for (var n = r[0]; n <= r[1]; n++) nums.push({ num: n }); else nums.push({ num: r[0] });
+        });
+        return addCite(m, nums, false);
+      });
+    }
+    return s.replace(NARRATIVE, function (m, name, rest, year) { return NOT_NAMES.test(name) ? m : addCite(m, [{ name: name, year: year }], true); });
+  }
+  // One sentence with markers -> { text: what is spoken, parts: [{ t, cite?, spoken? }] }.
+  function sentenceObj(str) {
+    var parts = [], re = /\u0002(\d+)\u0003/g, last = 0, m, skip = $('optCites').checked;
+    while ((m = re.exec(str))) {
+      if (m.index > last) parts.push({ t: str.slice(last, m.index) });
+      var c = cites[+m[1]]; parts.push({ t: c.text, cite: +m[1], spoken: c.narrative || !skip });
+      last = re.lastIndex;
+    }
+    if (last < str.length) parts.push({ t: str.slice(last) });
+    if (!parts.some(function (p) { return p.cite != null; })) return { text: str, parts: null };
+    parts.forEach(function (p, k) { if (p.cite != null && !p.spoken && k > 0 && parts[k - 1].cite == null) parts[k - 1].t = parts[k - 1].t.replace(/\s+$/, ''); });
+    var said = parts.filter(function (p) { return p.cite == null || p.spoken; });
+    if (said.length) { said[0].t = said[0].t.replace(/^\s+/, ''); said[said.length - 1].t = said[said.length - 1].t.replace(/\s+$/, ''); }
+    return { text: said.map(function (p) { return p.t; }).join(''), parts: parts };
+  }
+  function textSentences(t) {
+    return splitSentences(cleanText(protectCites(t))).map(sentenceObj).filter(function (s) { return s.text.length >= 2; });
+  }
+
+  // The reference entry of one cited item: by number, or by first-author surname and year.
+  function findRef(it) {
+    if (!docRefs.length) return null;
+    if (it.num != null) return docRefs.filter(function (r) { return r.num === it.num; })[0] || docRefs[it.num - 1] || null;
+    var S = normName(it.name).replace(/['’]s$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), Y = it.year, best = null, bs = Infinity;
+    var yre = new RegExp(Y + (/[a-z]$/.test(Y) ? '' : '(?![a-z])')), sre = new RegExp('(^|[^a-z])' + S + '([^a-z]|$)');
+    docRefs.forEach(function (r) {
+      var yi = r.norm.search(yre); if (yi < 0) return;
+      var si = r.norm.search(sre); if (si < 0 || si > yi) return;
+      if (si < bs) { bs = si; best = r; }
+    });
+    return best;
+  }
+  function linksOf(text) {
+    var out = [], m, t = text.replace(/(https?:\/\/\S+?)\s+(?=[\w\/.\-]*\/)/g, '$1');   // a link broken over two lines
+    if ((m = /https?:\/\/[^\s]+/.exec(t))) out.push({ href: m[0].replace(/[.,;)]+$/, ''), label: STR.openLink });
+    else if ((m = /\b(10\.\d{4,9}\/[^\s]+)/.exec(t))) out.push({ href: 'https://doi.org/' + m[1].replace(/[.,;]+$/, ''), label: 'DOI' });
+    if ((m = /arXiv[:\s]*(?:preprint\s+arXiv:)?\s*(\d{4}\.\d{4,5})/i.exec(t)) && !out.some(function (o) { return /arxiv/.test(o.href); })) out.push({ href: 'https://arxiv.org/abs/' + m[1], label: 'arXiv' });
+    return out;
+  }
+  function openCite(btn) {
+    var c = cites[+btn.dataset.c], pop = $('citePop'), body = pop.querySelector('.body'), seen = [];
+    body.innerHTML = '';
+    c.items.forEach(function (it) {
+      var r = findRef(it);
+      if (r && seen.indexOf(r) >= 0) return;
+      if (r) seen.push(r);
+      var d = document.createElement('div'); d.className = 'ref';
+      var k = document.createElement('div'); k.className = 'key'; k.textContent = it.num != null ? '[' + it.num + ']' : it.name + ', ' + it.year; d.appendChild(k);
+      var tx = document.createElement('div'); tx.textContent = r ? r.text : STR.refNotFound; d.appendChild(tx);
+      if (r) {
+        var ln = document.createElement('div'); ln.className = 'links';
+        linksOf(r.text).forEach(function (l) { var a = document.createElement('a'); a.href = l.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = l.label; ln.appendChild(a); });
+        var go = document.createElement('button'); go.type = 'button'; go.textContent = STR.goToRef;
+        go.onclick = function () {
+          closeCite(false);
+          var e = document.getElementById(r.id);
+          if (e) { e.scrollIntoView({ block: 'center' }); e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
+        };
+        ln.appendChild(go); d.appendChild(ln);
+      }
+      body.appendChild(d);
+    });
+    pop.hidden = false; lastCiteBtn = btn;
+    var b = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(b.left, innerWidth - w - 8)) + 'px';
+    pop.style.top = (b.bottom + 6 + h < innerHeight ? b.bottom + 6 : Math.max(8, b.top - h - 6)) + 'px';
+    pop.focus();
+  }
+  function closeCite(refocus) {
+    var pop = $('citePop'); if (pop.hidden) return;
+    pop.hidden = true;
+    if (refocus !== false && lastCiteBtn && document.contains(lastCiteBtn)) lastCiteBtn.focus({ preventScroll: true });
+  }
+
+  // ---------- table of contents ----------
+  var toc = [];
+  function headingLevel(t) { var m = /^((?:\d+|[A-Z])(?:\.\d+)*)\.?\s/.exec(t); return m ? Math.min(3, m[1].split('.').length) : 1; }
+  function shortLabel(t) { t = cleanText(t); return t.length > 70 ? t.slice(0, 68) + '…' : t; }
+  function renderToc() {
+    var list = $('tocList'); list.innerHTML = '';
+    toc.forEach(function (t) {
+      var li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.className = t.kind === 'h' ? 'l' + t.lvl : 'f'; b.textContent = t.label; b.title = t.full || t.label;
+      b.onclick = function () { goTo(t); };
+      t.btn = b; li.appendChild(b); list.appendChild(li);
+    });
+    if (!toc.length) { var li = document.createElement('li'); li.className = 'chk'; li.textContent = STR.noHeadings; list.appendChild(li); }
+  }
+  function goTo(t) {
+    if (t.idx != null && t.idx < sentences.length) jump(t.idx);
+    if (t.el) t.el.scrollIntoView({ block: 'start' });
+    if (window.matchMedia('(max-width: 760px)').matches) showToc(false);
+  }
+  function tocHere(i) {
+    var here = null;
+    toc.forEach(function (t) { if (t.kind === 'h' && t.idx != null && t.idx <= i) here = t; });
+    toc.forEach(function (t) { if (t.btn) t.btn.classList.toggle('here', t === here); });
+    if (here && here.btn && !$('toc').hidden) here.btn.scrollIntoView({ block: 'nearest' });
+  }
+  function showToc(on, keep) {
+    $('toc').hidden = !on;
+    document.querySelector('main').classList.toggle('toc-open', on);
+    $('tocBtn').setAttribute('aria-pressed', String(on));
+    if (!keep) save('toc', on ? '1' : '0');
+    if (pageShown) { var n = pageShown; pageShown = 0; showPage(n); }   // the page picture has a new width
+  }
+
+  // ---------- build the transcript ----------
+  var docParas = [];
+  function renderSentence(el, s, hs, hl) {
+    el.textContent = '';
+    var pos = 0;
+    (s.parts || [{ t: s.text }]).forEach(function (p) {
+      var host = el;
+      if (p.cite != null) {
+        var label = p.spoken ? p.t : cites[p.cite].text.replace(/^[(\[]|[)\]]$/g, '');
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'cite' + (p.spoken ? '' : ' chip'); b.dataset.c = p.cite;
+        b.title = STR.showRef + ': ' + label; b.setAttribute('aria-label', STR.showRef + ': ' + label);
+        el.appendChild(b); host = b;
+        if (!p.spoken) { b.textContent = label; return; }
+      }
+      var a = pos, z = pos + p.t.length; pos = z;
+      if (hl && hs < z && hs + hl > a) {
+        var i0 = Math.max(0, hs - a), i1 = Math.min(p.t.length, hs + hl - a), mk = document.createElement('mark');
+        host.appendChild(document.createTextNode(p.t.slice(0, i0)));
+        mk.textContent = p.t.slice(i0, i1); host.appendChild(mk);
+        host.appendChild(document.createTextNode(p.t.slice(i1)));
+      } else host.appendChild(document.createTextNode(p.t));
+    });
+  }
+  function addSentence(parent, s, page, cls) {
+    if (typeof s === 'string') s = { text: s, parts: null };
+    var sp = document.createElement('span'); sp.className = 's' + (cls ? ' ' + cls : ''); sp.dataset.i = sentences.length;
+    var obj = { text: s.text, parts: s.parts, page: page, plain: true };
+    renderSentence(sp, obj);
+    parent.appendChild(sp); parent.appendChild(document.createTextNode(' '));
+    sentences.push(obj); els.push(sp);
+  }
+
+  function addRefs(box, pa) {
+    var spoken = !$('optRefs').checked, sec = document.createElement('section'), start = sentences.length, name = pa.t || 'References';
+    sec.className = 'refs';
+    var hd = document.createElement('div'); sec.appendChild(hd);
+    if (spoken) addSentence(hd, name, pa.page, 'h'); else { hd.className = 'refs-h'; hd.textContent = name + ' ' + STR.notRead; }
+    pa.block.entries.forEach(function (e) {
+      var p = document.createElement('p'); p.className = 'ref'; p.id = e.id;
+      if (spoken) splitSentences(e.text).forEach(function (s) { addSentence(p, s, e.page); }); else p.textContent = e.text;
+      sec.appendChild(p);
+    });
+    box.appendChild(sec);
+    toc.push({ kind: 'h', lvl: 1, label: name, el: sec, idx: spoken ? start : null });
+  }
+  function addText(parent, text) { parent.appendChild(document.createTextNode(text + ' ')); }
+
+  function addFigure(box, pa) {
+    var b = pa.block, mode = $('optFig').value, fig = document.createElement('figure'); fig.className = 'card';
+    if (b.crop) fig.appendChild(cropCanvas(pa.page, b.crop, b.caption || STR.noCaption));
+    var cap = document.createElement('figcaption'); fig.appendChild(cap);
+    if (!b.caption) { var k = document.createElement('div'); k.className = 'kind'; k.textContent = STR.noCaption; cap.appendChild(k); }
+    textSentences(b.caption).forEach(function (s) { if (mode === 'skip') addText(cap, s.text); else addSentence(cap, s, pa.page); });
+    if (b.inner && b.inner.length) {
+      var d = document.createElement('details'); d.className = 'inner'; d.open = mode === 'text';
+      var sm = document.createElement('summary'); sm.textContent = STR.insideFigure; d.appendChild(sm);
+      var body = document.createElement('div'); d.appendChild(body);
+      var text = joinLines(b.inner);
+      if (mode === 'text') splitSentences(cleanText(text)).forEach(function (s) { addSentence(body, s, pa.page); }); else addText(body, text);
+      fig.appendChild(d);
+    }
+    box.appendChild(fig);
+  }
+
+  function rowSpeech(t, row, label) {
+    var parts = [];
+    row.forEach(function (v, k) {
+      if (k === 0 || !v) return;
+      if (/^[-–—]$/.test(v)) v = STR.none;
+      parts.push(t.head[k] ? t.head[k] + ' ' + v : v);
+    });
+    return (label ? label + ': ' : '') + parts.join('; ') + '.';
+  }
+
+  function addTable(box, pa) {
+    var b = pa.block, t = b.table, mode = $('optTab').value, fig = document.createElement('figure'); fig.className = 'card';
+    var cap = document.createElement('figcaption'); fig.appendChild(cap);
+    var speak = mode !== 'skip';
+    textSentences(b.caption).forEach(function (s) { if (speak) addSentence(cap, s, pa.page); else addText(cap, s.text); });
+    if (t && t.rows.length) {
+      var heads = t.head.filter(Boolean), sum = STR.tableSummary(t.rows.length, t.cols, heads);
+      var p = document.createElement('div'); fig.appendChild(p);
+      if (mode === 'summary' || mode === 'rows') addSentence(p, sum, pa.page, 'tsum'); else { p.className = 'tsum'; addText(p, sum); }
+      var wrap = document.createElement('div'); wrap.className = 'tbl';
+      var tbl = document.createElement('table'); tbl.className = 'data';
+      if (heads.length) {
+        var thead = tbl.createTHead().insertRow();
+        t.head.forEach(function (h) { var th = document.createElement('th'); th.textContent = h; thead.appendChild(th); });
+      }
+      var tb = tbl.createTBody(), label = '';
+      t.rows.forEach(function (row) {
+        var tr = tb.insertRow();
+        row.forEach(function (v) { tr.insertCell().textContent = v; });
+        for (var k = row.length; k < t.cols; k++) tr.insertCell();
+        if (row[0]) label = row[0];   // a label that spans several rows applies to all of them
+        if (mode === 'rows') {
+          tr.className = 's'; tr.dataset.i = sentences.length;
+          sentences.push({ text: rowSpeech(t, row, label), page: pa.page, plain: false }); els.push(tr);
+        }
+      });
+      wrap.appendChild(tbl); fig.appendChild(wrap);
+    }
+    box.appendChild(fig);
+  }
+
+  // A picture of one region of a page, drawn when it scrolls into view.
+  var cropObserver = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { cropObserver.unobserve(e.target); e.target._draw(); } });
+  }, { root: $('transcript'), rootMargin: '600px' }) : null;
+  function cropCanvas(pageNo, r, label) {
+    var cv = document.createElement('canvas'), doc = pdf;
+    cv.className = 'crop'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', label);
+    cv._draw = async function () {
+      try {
+        var page = await doc.getPage(pageNo), dpr = window.devicePixelRatio || 1, pad = 4;
+        var scale = Math.min(3, 640 / Math.max(40, r.x1 - r.x0)) * dpr;
+        var rect = page.getViewport({ scale: scale }).convertToViewportRectangle([r.x0 - pad, r.bot - pad, r.x1 + pad, r.top + pad]);
+        var x = Math.min(rect[0], rect[2]), y = Math.min(rect[1], rect[3]), w = Math.abs(rect[2] - rect[0]), h = Math.abs(rect[3] - rect[1]);
+        cv.width = Math.ceil(w); cv.height = Math.ceil(h); cv.style.width = (w / dpr) + 'px';
+        await page.render({ canvasContext: cv.getContext('2d'), viewport: page.getViewport({ scale: scale, offsetX: -x, offsetY: -y }), annotationMode: pdfjsLib.AnnotationMode.DISABLE }).promise;
+      } catch (e) { console.warn('figure picture', e); cv.remove(); }
+    };
+    if (cropObserver) cropObserver.observe(cv); else setTimeout(cv._draw, 0);
+    return cv;
+  }
+
+  function build(paras) {
+    var box = $('transcript'); box.innerHTML = ''; sentences = []; els = []; docParas = paras;
+    cites = []; docRefs = paras.refs || []; toc = []; closeCite(false);
+    var lastPage = 0, pEl = null;
+    paras.forEach(function (pa) {
+      if (pa.page !== lastPage) { var d = document.createElement('div'); d.className = 'page'; d.textContent = 'Page ' + pa.page; box.appendChild(d); lastPage = pa.page; pEl = null; }
+      if (pa.kind === 'refs') { addRefs(box, pa); pEl = null; return; }
+      if (pa.kind === 'figure' || pa.kind === 'table') {
+        var start = sentences.length;
+        if (pa.kind === 'figure') addFigure(box, pa); else addTable(box, pa);
+        var cap = cleanText(pa.block.caption || '') || STR.noCaption;
+        toc.push({ kind: 'f', label: shortLabel(cap), full: cap, el: box.lastElementChild, idx: sentences.length > start ? start : null });
+        pEl = null; return;
+      }
+      var parts = pa.h ? [cleanText(pa.t)] : textSentences(pa.t);
+      if (!pEl || pa.h) { pEl = document.createElement(pa.h ? 'div' : 'p'); pEl.className = pa.h ? '' : 'para'; box.appendChild(pEl); }
+      if (pa.h && parts[0].length >= 2) toc.push({ kind: 'h', lvl: headingLevel(parts[0]), label: shortLabel(parts[0]), full: parts[0], el: pEl, idx: sentences.length });
+      parts.forEach(function (s) { if ((typeof s === 'string' ? s : s.text).length >= 2) addSentence(pEl, s, pa.page, pa.h ? 'h' : ''); });
+      if (!pa.h) pEl = null;
+    });
+    renderToc();
+    if (!sentences.length) box.innerHTML = '<div id="drop"><b>No readable text found</b>This PDF may be scanned images. It needs OCR first.</div>';
+    $('seek').max = Math.max(0, sentences.length - 1);
+    var has = sentences.length > 0;
+    ['play', 'prev', 'next', 'save', 'seek'].forEach(function (id) { $(id).disabled = !has; });
+    cur = has ? 0 : -1; mark(cur, true); updatePos();
+  }
+
+  // ---------- reading aloud ----------
+  function esc(s) { return s.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  function mark(i, scroll) {
+    els.forEach(function (e, k) {
+      e.classList.toggle('now', k === i); e.classList.toggle('done', k < i);
+      if (sentences[k].plain && e.querySelector('mark')) renderSentence(e, sentences[k]);   // clears the word highlight
+    });
+    tocHere(i);
+    if (i >= 0 && els[i]) {
+      if (scroll) els[i].scrollIntoView({ block: 'center' });
+      showPage(sentences[i].page);
+    }
+  }
+
+  function highlightWord(i, idx, len) {
+    if (!sentences[i].plain) return;   // a table row is highlighted as a whole
+    var t = sentences[i].text;
+    if (!len) { var m = /^\S+/.exec(t.slice(idx)); len = m ? m[0].length : 1; }
+    renderSentence(els[i], sentences[i], idx, len);
+  }
+
+  function speak(i) {
+    if (!synth || i < 0 || i >= sentences.length) { stop(); return; }
+    synth.cancel();
+    cur = i; var my = ++token;
+    mark(i, true); updatePos();
+    var u = new SpeechSynthesisUtterance(sentences[i].text);
+    var v = chosenVoice(); if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = parseFloat($('rate').value);
+    u.onboundary = function (e) { if (my === token && e.name !== 'sentence') highlightWord(i, e.charIndex, e.charLength); };
+    u.onend = function () { if (my !== token || !playing) return; if (i + 1 < sentences.length) speak(i + 1); else { stop(); setStatus('Finished'); } };
+    u.onerror = function (e) { if (my === token && e.error !== 'interrupted' && e.error !== 'canceled') { setStatus('Speech error: ' + e.error); stop(); } };
+    setTimeout(function () { if (my === token) synth.speak(u); }, 30);   // lets cancel() settle
+  }
+
+  function play() { playing = true; $('play').textContent = '⏸ Pause'; setStatus('Reading…'); if (synth.paused) synth.resume(); else speak(Math.max(0, cur)); }
+  function pause() { playing = false; $('play').textContent = '▶ Resume'; setStatus('Paused'); synth.pause(); }
+  function stop() { playing = false; token++; synth.cancel(); $('play').textContent = '▶ Read aloud'; if (cur >= 0 && els[cur] && sentences[cur].plain) renderSentence(els[cur], sentences[cur]); }
+  function jump(i) { i = Math.max(0, Math.min(sentences.length - 1, i)); if (playing) speak(i); else { synth.cancel(); cur = i; mark(i, true); updatePos(); } }
+
+  function updatePos() {
+    $('pos').textContent = sentences.length ? 'Sentence ' + (cur + 1) + ' of ' + sentences.length : '—';
+    $('seek').value = Math.max(0, cur);
+  }
+  function setStatus(s) { $('status').textContent = s; }
+
+  // ---------- page picture ----------
+  async function showPage(n) {
+    if (!pdf || n === pageShown) return; pageShown = n;
+    var page = await pdf.getPage(n), wrap = $('pageWrap'), cv = $('canvas');
+    var base = page.getViewport({ scale: 1 }), scale = Math.min(2.2, (wrap.clientWidth - 30) / base.width) * (window.devicePixelRatio || 1);
+    var vp = page.getViewport({ scale: scale });
+    cv.width = vp.width; cv.height = vp.height; cv.style.width = (vp.width / (window.devicePixelRatio || 1)) + 'px'; cv.hidden = false;
+    await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    $('pageInfo').textContent = 'Page ' + n + ' of ' + pdf.numPages;
+  }
+
+  // ---------- opening a file ----------
+  async function openFile(file) {
+    if (!file) return;
+    stop(); setStatus('Opening…'); pageShown = 0;
+    try {
+      var data = new Uint8Array(await file.arrayBuffer());
+      pdf = await pdfjsLib.getDocument({ data: data }).promise;
+      title = file.name.replace(/\.pdf$/i, '');
+      document.title = title + ' · PDF Reader';
+      build(await extract(pdf));
+      setStatus(sentences.length + ' sentences ready');
+    } catch (e) { setStatus('Could not read this PDF: ' + e.message); }
+  }
+  async function rebuild() { if (!pdf) return; var was = cur; stop(); build(await extract(pdf)); jump(Math.min(was, sentences.length - 1)); }
+
+  // ---------- wiring ----------
+  $('open').onclick = function () { $('file').click(); };
+  $('file').onchange = function () { openFile(this.files[0]); this.value = ''; };
+  $('play').onclick = function () { if (!playing) play(); else pause(); };
+  $('prev').onclick = function () { jump(cur - 1); };
+  $('next').onclick = function () { jump(cur + 1); };
+  $('seek').oninput = function () { jump(parseInt(this.value, 10)); };
+  $('rate').value = load('rate', '1'); $('rateV').textContent = parseFloat($('rate').value).toFixed(1) + '×';
+  $('rate').oninput = function () { $('rateV').textContent = parseFloat(this.value).toFixed(1) + '×'; save('rate', this.value); if (playing) speak(cur); };
+  $('voice').onchange = function () { save('voice', this.value); if (playing) speak(cur); };
+  ['optRefs', 'optCites', 'optHead'].forEach(function (id) { $(id).onchange = rebuild; });
+  [['optFig', 'fig'], ['optTab', 'tab']].forEach(function (o) {
+    var v = load(o[1], ''); if (v && $(o[0]).querySelector('option[value="' + v + '"]')) $(o[0]).value = v;
+    $(o[0]).onchange = function () { save(o[1], this.value); rebuild(); };
+  });
+  // contents panel (shown by default on wide windows, remembered) and the reference pop-up
+  showToc(load('toc', '1') === '1' && !window.matchMedia('(max-width: 760px)').matches, true);
+  $('tocBtn').onclick = function () { showToc($('toc').hidden); };
+  $('tocClose').onclick = function () { showToc(false); $('tocBtn').focus(); };
+  $('tocFig').checked = load('tocFig', '1') === '1';
+  $('tocList').classList.toggle('nofig', !$('tocFig').checked);
+  $('tocFig').onchange = function () { save('tocFig', this.checked ? '1' : '0'); $('tocList').classList.toggle('nofig', !this.checked); };
+  $('citePop').querySelector('.close').onclick = function () { closeCite(); };
+  document.addEventListener('mousedown', function (e) { if (!$('citePop').hidden && !e.target.closest('#citePop') && !e.target.closest('button.cite')) closeCite(false); });
+  $('transcript').onclick = function (e) {
+    var cb = e.target.closest('button.cite');
+    if (cb) { openCite(cb); return; }   // a citation opens its reference; it does not start reading
+    var s = e.target.closest('.s'); if (s) { playing = true; $('play').textContent = '⏸ Pause'; speak(parseInt(s.dataset.i, 10)); } };
+  $('save').onclick = function () {
+    var out = [], last = 0;
+    docParas.forEach(function (pa) {
+      if (pa.page !== last) { out.push('\n[Page ' + pa.page + ']'); last = pa.page; }
+      var b = pa.block;
+      if (pa.kind === 'figure') { out.push('[' + (b.caption ? cleanText(b.caption) : STR.noCaption) + ']'); return; }
+      if (pa.kind === 'refs') { out.push('\n' + pa.t); b.entries.forEach(function (e) { out.push(e.text); }); return; }
+      if (pa.kind === 'table') {
+        out.push('[' + cleanText(b.caption) + ']');
+        if (b.table) [b.table.head].concat(b.table.rows).forEach(function (r) { if (r.some(Boolean)) out.push(r.join('\t')); });
+        return;
+      }
+      out.push(cleanText(pa.t));
+    });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.join('\n').trim() + '\n'], { type: 'text/plain' })); a.download = title + '.txt'; a.click();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (!$('citePop').hidden) { closeCite(); return; }
+      if (!$('toc').hidden && window.matchMedia('(max-width: 760px)').matches) { showToc(false); $('tocBtn').focus(); }
+      return;
+    }
+    if (e.target.closest && e.target.closest('#citePop, #toc')) return;
+    if (/^(BUTTON|A|SUMMARY|TEXTAREA)$/.test(e.target.tagName) && (e.code === 'Space' || e.code === 'Enter')) return;   // let the focused control act
+    if (/INPUT|SELECT/.test(e.target.tagName) && e.target.type !== 'range') return;
+    if (e.code === 'Space') { e.preventDefault(); if (!$('play').disabled) $('play').click(); }
+    else if (e.code === 'ArrowRight') { jump(cur + 1); }
+    else if (e.code === 'ArrowLeft') { jump(cur - 1); }
+  });
+  ['dragenter', 'dragover'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); document.body.classList.add('dragging'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); document.body.classList.remove('dragging'); }); });
+  document.addEventListener('drop', function (e) { openFile(e.dataTransfer.files[0]); });
+  window.addEventListener('beforeunload', function () { synth.cancel(); });
+  // ?pdf=<url or path> opens a file straight away (used by the launcher and for testing)
+  var qp = /[?&]pdf=([^&]+)/.exec(location.search);
+  if (qp) fetch(decodeURIComponent(qp[1])).then(function (r) { return r.blob(); }).then(function (b) { openFile(new File([b], decodeURIComponent(qp[1]).split(/[\/]/).pop())); }).catch(function (e) { setStatus('Could not open: ' + e.message); });
+  if (!synth) setStatus('This browser has no speech support. Use Microsoft Edge.');
+})();
+</script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () { });</script>
+<script>(function () { var b = document.getElementById("optBtn"), h = document.querySelector("header"); b.addEventListener("click", function () { var on = h.classList.toggle("open"); b.setAttribute("aria-expanded", on ? "true" : "false"); }); })();</script>
+</body>
+</html>
