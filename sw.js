@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the phone, so it opens without a connection. Online it always takes the newest files.
 'use strict';
 const STORE = 'pdf-reader';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'lib/pdf.min.js', 'lib/pdf.worker.min.js'];
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-style.js', 'icon-180.png', 'icon-512.png', 'icons/detailed-180.png', 'icons/soft-180.png', 'icons/glass-180.png', 'lib/pdf.min.js', 'lib/pdf.worker.min.js'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(STORE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

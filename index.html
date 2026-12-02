@@ -10,9 +10,10 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#101014">
 <title>PDF Reader</title>
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-180.png">
+<link id="touchIcon" rel="apple-touch-icon" href="icon-180.png">
+<link id="tabIcon" rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script src="icon-style.js"></script>
 <style>
   :root {
     --bg: #101014; --panel: #1b1b22; --panel2: #24242d; --line: #34343f; --text: #ececf2; --dim: #8d8d9b;
@@ -123,7 +124,7 @@
   .optbtn { display: none; }
   @media (max-width: 760px) {
     .optbtn { display: inline-block; }
-    header:not(.open) #voice, header:not(.open) .chk, header:not(.open) #optFig, header:not(.open) #optTab, header:not(.open) #save { display: none; }
+    header:not(.open) #voice, header:not(.open) .chk, header:not(.open) #optFig, header:not(.open) #optTab, header:not(.open) #iconStyle, header:not(.open) #save { display: none; }
   }
 </style></head>
 <body>
@@ -153,6 +154,7 @@
     <option value="caption">Tables: caption only</option>
     <option value="skip">Tables: skip</option>
   </select>
+  <select id="iconStyle" title="Icon style: the icon of this window and tab" aria-label="Icon style"></select>
   <button id="save" disabled title="Save the transcript as a text file">Save transcript</button>
 </header>
 <main>
