@@ -1,4 +1,4 @@
-﻿# PDF Reader (web)
+# PDF Reader (web)
 
 Reads a PDF aloud, sentence by sentence, with a live transcript. Made for research papers; runs in the browser and works offline once opened.
 

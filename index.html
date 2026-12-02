@@ -1186,7 +1186,12 @@
       }
       out.push(cleanText(pa.t));
     });
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out.join('\n').trim() + '\n'], { type: 'text/plain' })); a.download = title + '.txt'; a.click();
+    var text = new Blob([out.join('\n').trim() + '\n'], { type: 'text/plain' });
+    try {
+      var shared = new File([text], title + '.txt', { type: 'text/plain' });
+      if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [shared] })) { navigator.share({ files: [shared] }).catch(function () { }); return; }
+    } catch (e) { }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(text); a.download = title + '.txt'; a.click();
   };
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
